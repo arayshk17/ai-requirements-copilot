@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Requirements Copilot</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#172b34;background:#f2f6f6;line-height:1.5}
+*{box-sizing:border-box}body{margin:0}main{max-width:1100px;margin:auto;padding:30px 18px 60px}
+header{border-bottom:1px solid #cddcdb;margin-bottom:25px;padding:18px 0}h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:10px 0}h2{font-size:19px;margin:0 0 12px}.eyebrow{font-weight:700;font-size:12px;letter-spacing:.12em;color:#12645c}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel{background:white;border:1px solid #d8e3e2;border-radius:14px;padding:20px;min-width:0}
+.wide{grid-column:1/-1}label{display:block;font-weight:650;margin-bottom:7px}textarea{width:100%;resize:vertical;padding:12px;border:1px solid #afc5c3;border-radius:8px;font:inherit;min-height:150px;color:#172b34;background:#fafcfc}
+#response{font:13px/1.5 ui-monospace,monospace;min-height:330px}#prompt{min-height:220px}
+button{border:1px solid #bacdcb;border-radius:8px;padding:9px 13px;margin:5px 4px 4px 0;background:white;color:#174a45;font:600 13px system-ui;cursor:pointer}button.primary{background:#176c62;border-color:#176c62;color:white}
+button:hover{filter:brightness(.94)}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #3f9e93;outline-offset:2px}button:disabled{opacity:.45;cursor:not-allowed}
+.small{font-size:13px;color:#53696d}.ok{color:#176c47}.error{color:#a13030}.warn{color:#8a5a04}#result{padding-top:8px}#result li{overflow-wrap:anywhere}
+.check{font-weight:400;display:flex;gap:10px;align-items:flex-start;margin:12px 0}.check input{margin:5px 0;accent-color:#176c62}
+.progress{padding:12px;background:#e8f3f0;border-radius:8px;font-weight:650}pre{white-space:pre-wrap;overflow-wrap:anywhere}footer{margin-top:20px;font-size:12px;color:#53696d}
+@media(max-width:730px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}}
+</style>
+</head>
+<body><main><header><div class="eyebrow">BUSINESS ANALYSIS · AI WORKFLOW</div><h1>AI Requirements Copilot</h1><p>От запроса клиента к требованиям, тест-кейсам и проверенному результату.</p><p class="small">Учебный MVP: работает локально, без API-ключей. Для генерации используйте Claude или другой LLM вручную.</p></header>
+<div class="grid">
+<section class="panel"><h2>1. Запрос клиента</h2><label for="request">Что нужно бизнесу?</label><textarea id="request"></textarea><button id="sample">Пример: закупки</button><button class="primary" id="generate">Сформировать промпт</button><p class="small">Не отправляйте конфиденциальные сведения в сторонние LLM.</p></section>
+<section class="panel"><h2>2. Промпт для Claude</h2><label for="prompt">Скопируйте и отправьте в LLM</label><textarea id="prompt" readonly></textarea><button id="copy">Копировать промпт</button><span id="message" class="small" role="status"></span></section>
+<section class="panel"><h2>3. Ответ модели</h2><label for="response">Вставьте сгенерированный JSON</label><textarea id="response" spellcheck="false"></textarea><button id="bad">Пример с ошибками</button><button id="good">Исправленный пример</button><button class="primary" id="validate">Проверить</button></section>
+<section class="panel"><h2>4. Контроль качества</h2><div id="result" aria-live="polite">Вставьте ответ модели или загрузите демонстрационный пример.</div><hr style="border:0;border-top:1px solid #d8e3e2;margin:18px 0"><p><b>Ручная проверка аналитика</b></p>
+<label class="check"><input type="checkbox">Все требования действительно следуют из запроса клиента.</label>
+<label class="check"><input type="checkbox">Суммы, пороги, условия и статусы не изменены.</label>
+<label class="check"><input type="checkbox">Есть граничные и негативные сценарии.</label>
+<label class="check"><input type="checkbox">Предположения и открытые вопросы согласованы.</label>
+<div id="progress" class="progress">Проверено: 0 из 4</div><button id="export" disabled>Скачать Markdown-отчёт</button><p class="small">Автоматические проверки не заменяют проверку смысла и согласование с заказчиком.</p></section>
+</div><footer>Демонстрация подхода AI + human-in-the-loop · данные вымышлены · не подключено к 1С.</footer></main>
+<script src="logic.js"></script><script>
+const A=window.AnalystCopilot, $=id=>document.getElementById(id), checks=[...document.querySelectorAll('.check input')];
+let reviewed=null;
+function reset(){reviewed=null;checks.forEach(c=>c.checked=false);$('result').textContent='Ответ изменён. Запустите проверку.';update()}
+function update(){const n=checks.filter(c=>c.checked).length;$('progress').textContent='Проверено: '+n+' из 4';$('export').disabled=!reviewed||reviewed.validation.errors.length!==0||n!==4}
+function show(){reset();let data,validation;try{data=A.parse($('response').value);validation=A.validate(data)}catch(e){$('result').textContent='Ошибка: некорректный JSON. Проверьте формат.';return}
+reviewed={data,validation};const box=$('result');box.textContent='';const status=document.createElement('p');status.className=validation.errors.length?'error':'ok';status.textContent=validation.errors.length?'Найдено ошибок: '+validation.errors.length:'Структура и покрытие тестами: проверка пройдена';box.append(status);
+for(const [items,cls] of [[validation.errors,'error'],[validation.warnings,'warn']]){if(!items.length)continue;const ul=document.createElement('ul');ul.className=cls;for(const item of items){const li=document.createElement('li');li.textContent=item;ul.append(li)}box.append(ul)}update()}
+function generate(){try{$('prompt').value=A.makePrompt($('request').value);$('message').textContent='Промпт готов.'}catch(e){$('message').textContent=e.message}}
+$('sample').onclick=()=>{$('request').value=A.request;generate();reset()};$('generate').onclick=generate;
+$('request').oninput=()=>{$('prompt').value='';reset()};$('response').oninput=reset;
+$('copy').onclick=async()=>{if(!$('prompt').value)return;try{await navigator.clipboard.writeText($('prompt').value);$('message').textContent='Скопировано.'}catch(e){$('prompt').focus();$('prompt').select();$('message').textContent='Текст выделен — скопируйте вручную.'}};
+for(const k of ['good','bad'])$(k).onclick=()=>{$('request').value=A.request;generate();$('response').value=JSON.stringify(A[k],null,2);show()};
+$('validate').onclick=show;checks.forEach(c=>c.onchange=update);
+$('export').onclick=()=>{if($('export').disabled)return;const d=reviewed.data;const lines=['# Отчёт проверки требований','', '## Запрос клиента',$('request').value,'','## Требования',...d.requirements.map(r=>'- '+r.id+' ['+r.source+']: '+r.text),'','## Тест-кейсы',...d.tests.map(t=>'- '+t.id+' → '+t.requirement_id+': '+t.scenario+' / Ожидание: '+t.expected),'','## Открытые вопросы',...d.questions.map(q=>'- '+q),'','## Контроль качества','- Автоматическая проверка: ошибок нет.','- Аналитик отметил 4 пункта ручной проверки.',...reviewed.validation.warnings.map(w=>'- Предупреждение: '+w)];const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/markdown;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='requirements-report.md';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$('request').value=A.request;generate();update();
+</script></body></html>
