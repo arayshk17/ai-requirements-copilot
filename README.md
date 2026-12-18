@@ -63,3 +63,23 @@ node test.js
 Это портфолио-проект, созданный с использованием AI-assisted development. Примеры ответа модели подготовлены для демонстрации, а не получены через API. Проект не интегрирован с реальной базой 1С и не меняет клиентские данные. Автоматический валидатор проверяет структуру, но не способен гарантировать правильность бизнес-логики. Следующий этап — интеграция с тестовым контуром 1С, авторизация и подключение LLM API через защищённый сервер.
 
 All sample data is fictional. No confidential client data or API keys are stored.
+
+## Reviewer guide / Разбор исходного кода
+
+**English summary.** A self-contained requirements-engineering MVP that prepares a traceable JSON prompt, checks the returned structure, tests and links, and gates Markdown export on four manual analyst checks. The actual LLM call is manual.
+
+| File | Review order and responsibility |
+|---|---|
+| `logic.js` | Start here: JSON contract, client request and good/bad fixtures, prompt builder, parser and validation rules. Every significant block is commented. |
+| `index.html` | UI state, status rendering, input invalidation, clipboard operations, manual review and local export. |
+| `test.js` | Nine regression scenarios with expected outcomes; run `node test.js`. |
+
+**JSON data contract**
+
+| Entity | Fields | Purpose |
+|---|---|---|
+| requirement | id, text, source | Unique ID; source is client or assumption. |
+| test | id, requirement_id, scenario, expected | Unique test ID and traceable reference to a requirement. |
+| questions | Array of strings | Open business questions needing clarification. |
+
+Comments explain why each validation exists and where the analyst must use judgement. A structurally valid answer can still contain an invented requirement or wrong threshold: human review is essential. The sample model responses are manually authored fixtures; there are no API calls, confidential data or measured business savings.
