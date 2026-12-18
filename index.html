@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Requirements Copilot</title>
 <style>
+/* Responsive, accessible styling for the four-step analyst workflow. */
 :root{font-family:system-ui,sans-serif;color:#172b34;background:#f2f6f6;line-height:1.5}
 *{box-sizing:border-box}body{margin:0}main{max-width:1100px;margin:auto;padding:30px 18px 60px}
 header{border-bottom:1px solid #cddcdb;margin-bottom:25px;padding:18px 0}h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:10px 0}h2{font-size:19px;margin:0 0 12px}.eyebrow{font-weight:700;font-size:12px;letter-spacing:.12em;color:#12645c}
@@ -19,6 +20,7 @@ button:hover{filter:brightness(.94)}button:focus-visible,input:focus-visible,tex
 </style>
 </head>
 <body><main><header><div class="eyebrow">BUSINESS ANALYSIS · AI WORKFLOW</div><h1>AI Requirements Copilot</h1><p>От запроса клиента к требованиям, тест-кейсам и проверенному результату.</p><p class="small">Учебный MVP: работает локально, без API-ключей. Для генерации используйте Claude или другой LLM вручную.</p></header>
+<!-- Four-panel flow: request → prompt → JSON response → automatic and manual review. -->
 <div class="grid">
 <section class="panel"><h2>1. Запрос клиента</h2><label for="request">Что нужно бизнесу?</label><textarea id="request"></textarea><button id="sample">Пример: закупки</button><button class="primary" id="generate">Сформировать промпт</button><p class="small">Не отправляйте конфиденциальные сведения в сторонние LLM.</p></section>
 <section class="panel"><h2>2. Промпт для Claude</h2><label for="prompt">Скопируйте и отправьте в LLM</label><textarea id="prompt" readonly></textarea><button id="copy">Копировать промпт</button><span id="message" class="small" role="status"></span></section>
@@ -30,20 +32,37 @@ button:hover{filter:brightness(.94)}button:focus-visible,input:focus-visible,tex
 <label class="check"><input type="checkbox">Предположения и открытые вопросы согласованы.</label>
 <div id="progress" class="progress">Проверено: 0 из 4</div><button id="export" disabled>Скачать Markdown-отчёт</button><p class="small">Автоматические проверки не заменяют проверку смысла и согласование с заказчиком.</p></section>
 </div><footer>Демонстрация подхода AI + human-in-the-loop · данные вымышлены · не подключено к 1С.</footer></main>
+<!-- Pure logic loads first; UI event handlers then reuse it. -->
 <script src="logic.js"></script><script>
+// Connect UI controls to the isolated logic module and collect the four manual review checkboxes.
 const A=window.AnalystCopilot, $=id=>document.getElementById(id), checks=[...document.querySelectorAll('.check input')];
+// Hold the last parsed and validated result; never export stale or unchecked data.
 let reviewed=null;
+// Invalidate previous results whenever input changes, clear all manual checks and disable export.
 function reset(){reviewed=null;checks.forEach(c=>c.checked=false);$('result').textContent='Ответ изменён. Запустите проверку.';update()}
+// Count manual review confirmations and gate export on zero structural errors plus all four checks.
 function update(){const n=checks.filter(c=>c.checked).length;$('progress').textContent='Проверено: '+n+' из 4';$('export').disabled=!reviewed||reviewed.validation.errors.length!==0||n!==4}
+// Parse and validate the response. Invalid JSON is shown as a blocking error.
 function show(){reset();let data,validation;try{data=A.parse($('response').value);validation=A.validate(data)}catch(e){$('result').textContent='Ошибка: некорректный JSON. Проверьте формат.';return}
+// Store validated data and render the status using textContent to avoid injecting raw HTML.
 reviewed={data,validation};const box=$('result');box.textContent='';const status=document.createElement('p');status.className=validation.errors.length?'error':'ok';status.textContent=validation.errors.length?'Найдено ошибок: '+validation.errors.length:'Структура и покрытие тестами: проверка пройдена';box.append(status);
+// List blocking errors and non-blocking warnings separately, then refresh the export gate.
 for(const [items,cls] of [[validation.errors,'error'],[validation.warnings,'warn']]){if(!items.length)continue;const ul=document.createElement('ul');ul.className=cls;for(const item of items){const li=document.createElement('li');li.textContent=item;ul.append(li)}box.append(ul)}update()}
+// Create the manual prompt and display feedback; neither this function nor logic.js calls an LLM API.
 function generate(){try{$('prompt').value=A.makePrompt($('request').value);$('message').textContent='Промпт готов.'}catch(e){$('message').textContent=e.message}}
+// Load the fictional client request; generate the prompt and invalidate older review state.
 $('sample').onclick=()=>{$('request').value=A.request;generate();reset()};$('generate').onclick=generate;
+// Any input change invalidates earlier results. Regenerate and revalidate before exporting.
 $('request').oninput=()=>{$('prompt').value='';reset()};$('response').oninput=reset;
+// Copy prompt through Clipboard API; if unavailable, select text for the user to copy manually.
 $('copy').onclick=async()=>{if(!$('prompt').value)return;try{await navigator.clipboard.writeText($('prompt').value);$('message').textContent='Скопировано.'}catch(e){$('prompt').focus();$('prompt').select();$('message').textContent='Текст выделен — скопируйте вручную.'}};
+// Load self-contained demonstration fixtures; run structural validation without a model call.
 for(const k of ['good','bad'])$(k).onclick=()=>{$('request').value=A.request;generate();$('response').value=JSON.stringify(A[k],null,2);show()};
+// Wire explicit validation and manual checkbox changes to the current review state.
 $('validate').onclick=show;checks.forEach(c=>c.onchange=update);
+// Export only when the structural and manual gates pass. Build a Markdown traceability report in memory.
+// The Blob download is local; revoke its temporary URL after triggering download.
 $('export').onclick=()=>{if($('export').disabled)return;const d=reviewed.data;const lines=['# Отчёт проверки требований','', '## Запрос клиента',$('request').value,'','## Требования',...d.requirements.map(r=>'- '+r.id+' ['+r.source+']: '+r.text),'','## Тест-кейсы',...d.tests.map(t=>'- '+t.id+' → '+t.requirement_id+': '+t.scenario+' / Ожидание: '+t.expected),'','## Открытые вопросы',...d.questions.map(q=>'- '+q),'','## Контроль качества','- Автоматическая проверка: ошибок нет.','- Аналитик отметил 4 пункта ручной проверки.',...reviewed.validation.warnings.map(w=>'- Предупреждение: '+w)];const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/markdown;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='requirements-report.md';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+// Initialize the demo request/prompt and set the default export state on page load.
 $('request').value=A.request;generate();update();
 </script></body></html>
